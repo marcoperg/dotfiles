@@ -1148,6 +1148,15 @@ elfeed will re-subscribe on the next fetch."
                         (file-name-directory
                          (file-truename (or load-file-name buffer-file-name user-init-file)))))
 
+; Rocq / UniMath
+(let ((module (expand-file-name "my-rocq.el"
+                               (file-name-directory
+                                (file-truename (or load-file-name buffer-file-name))))))
+  (autoload 'my/rocq-install-emacs-packages module
+    "Install Proof General and Company-Coq explicitly." t)
+  (autoload 'my/rocq-setup-buffer module))
+(add-hook 'coq-mode-hook #'my/rocq-setup-buffer)
+
 ; Load/check this optional installation only when opening a theory or invoking
 ; M-x isar-mode.  Unused Isabelle support must not warn or install at startup.
 (let ((module (expand-file-name "my-isabelle.el"

@@ -277,6 +277,66 @@ not an automatic download of an unpatched reader.
 See [`dotfiles/isabelle/README.md`](dotfiles/isabelle/README.md) for bootstrap,
 MCP integration, compatibility pins, source fixes, tests, and rollback.
 
+## Rocq and UniMath
+
+Use [Proof General](https://proofgeneral.github.io/) for stepping through proofs
+and [Company-Coq](https://github.com/cpitclaudel/company-coq) for completion and
+navigation. They work in both GUI and terminal Emacs; no LSP is needed.
+After restarting Emacs, run `M-x my/rocq-install-emacs-packages` once to install
+them from the configured archives. Use the current MELPA Proof General for
+Rocq 9.x, not the old 4.5 release. Proof General associates `.v` with `coq-mode`
+once installed; for a Verilog file use `M-x verilog-mode` or a file-local mode
+declaration.
+
+For **development in the UniMath source tree**, use a local opam switch and
+[Dune, as in UniMath CI](https://github.com/UniMath/UniMath/blob/master/.github/workflows/build-unimath.yml).
+Don't install a separate released `coq-unimath` library in this switch.
+On macOS, install `opam` with `brew install opam`. On Linux use your distribution
+package manager. Then, on the machine where Emacs runs:
+
+```sh
+opam init --bare --no-setup  # only if opam is not initialized yet
+git clone https://github.com/UniMath/UniMath.git ~/clip/Systems/UniMath
+cd ~/clip/Systems/UniMath
+opam switch create . ocaml-base-compiler.5.4.1 --no-install
+opam install --switch=. rocq-core.9.3.0 coq-core.9.3.0 dune.3.23.1
+opam exec --switch=. -- dune build UniMath/Foundations/PartB.vo
+```
+
+These are starting versions for UniMath `master` as of November 2026. Use Dune
+3.23.1 for this checkout: 3.24.2 and 3.25.0 produced invalid imports in the
+generated `All.v` files. `coq-core` provides the legacy commands used by
+UniMath's separate `make sanity-checks`. The first build above checks a file
+and its dependencies without building all of UniMath; run
+`opam exec --switch=. -- dune build` for the full build.
+
+Open `UniMath/Foundations/PartB.v` from the checkout (not from `_build/`).
+[`my-rocq.el`](dotfiles/emacs/my-rocq.el) detects UniMath by its Dune files,
+runs `dune rocq top` for the active proof, and uses the same switch for builds,
+including with daemon-started Emacs. There's no global `opam env`, `COQPATH`,
+or `coq-prog-name` override. Dune supplies the flags and compiled load path;
+the legacy `_CoqProject` is ignored because it targets the source tree and
+contains `-type-in-type`. Other Rocq projects keep normal Proof General behavior.
+
+| Action | Emacs key |
+|---|---|
+| Step forward / retract | `C-c C-n` / `C-c C-u` |
+| Process to point | `C-c C-RET` (or `C-c RET` in a terminal) |
+| Exit the current proof process | `C-c C-x` |
+| Save and build this UniMath file with Dune | `C-c m` (`M-x my/unimath-build-file`) |
+| Jump to a definition with Company-Coq | `M-.` |
+| Toggle Unicode input (`TeX`, e.g. `\lambda`) | `C-\` |
+
+Save new files before stepping. After adding imports or rebuilding a dependency,
+save and exit the proof process (`C-c C-x`), then step again so Dune can refresh
+the dependencies. Use `C-c m`, not Proof General's Make-based Compile command,
+for a full check of the current file. Run the editor regression tests with
+`emacs --batch -Q -l tests/test_rocq.el`.
+
+If undo previously failed with `edit_at dummy`, load the updated `my-rocq.el`
+and restart the proof process. The helper prevents Proof General's EasyCrypt
+hook, if loaded, from recording invalid undo states in Rocq scripts.
+
 ## Knowledge System Integration
 
 The Emacs configuration expects the sibling repositories under `~/knowledge`:
