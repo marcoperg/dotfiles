@@ -631,6 +631,14 @@ that share \\input fragments) each compile itself."
   (when (file-executable-p local-mu)
     (setq mu4e-mu-binary local-mu)))
 (setq mu4e-maildir "~/Mail")
+;; mbsync treats Emacs #...# recovery files in a Maildir as messages.
+(require 'xdg)
+(let ((maildir (file-name-as-directory (expand-file-name mu4e-maildir)))
+      (dir (expand-file-name "emacs/mail-auto-save/" (xdg-state-home))))
+  (with-file-modes #o700 (make-directory dir t))
+  (add-to-list 'auto-save-file-name-transforms
+               (list (concat "\\`" (regexp-quote maildir) ".*\\'") dir 'sha256)))
+
 ;; Getting mail
 (setq mu4e-get-mail-command "mbsync -a")
 (setq mu4e-update-interval (* 10 60)) ;; Sync every 10 minutes
@@ -654,6 +662,7 @@ that share \\input fragments) each compile itself."
                :key ?i)))
 
 ;; Contexts
+;; Keep these sender addresses in the README's `mu init` command as well.
 (setq mu4e-contexts
   (list
    ;; Personal Account Context

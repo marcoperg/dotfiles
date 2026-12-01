@@ -199,6 +199,29 @@ script builds a pinned mu release under `~/.local` and verifies its checksum.
 It does not run from `create-links.sh`, so linking dotfiles never changes
 system packages unexpectedly.
 
+### mu4e mail index
+
+mu4e reads its personal addresses from the mu index. On a new host, initialize
+`~/Mail` with both Emacs context addresses and the older IMDEA alias:
+
+```sh
+mu init --maildir="$HOME/Mail" \
+  --personal-address=marco.perez@alumnos.upm.es \
+  --personal-address=marco.perez@software.imdea.org \
+  --personal-address=marco.perez@imdea.org &&
+  mu index
+```
+
+`mu info store` lists the registered addresses. To update an existing index,
+quit mu4e first (`q` in its main view) and keep any other addresses or custom
+index settings. If you use mu labels, export them with `mu labels export FILE`
+before `mu init` and restore them with `mu labels import FILE` after `mu index`.
+
+Saving a mu4e draft (`C-x C-s`) still puts it in the account's synced Drafts
+folder. Emacs keeps its separate `#...#` crash-recovery files under
+`$XDG_STATE_HOME/emacs/mail-auto-save/` (default `~/.local/state/emacs/mail-auto-save/`),
+so mbsync doesn't upload them as additional drafts.
+
 ## Local Emacs Configuration
 
 Put optional, machine-specific Emacs configuration in `~/.emacs.d/local.d/`.
