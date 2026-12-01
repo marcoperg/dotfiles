@@ -1621,8 +1621,9 @@ elfeed will re-subscribe on the next fetch."
 (global-display-line-numbers-mode)
 
 ; @begin(92595889)@ - Do not edit these lines - added automatically!
+(setq ciao-registered-command "/Users/meu/clip/Systems/ciao-devel/build/bin/ciao")
 (if (file-exists-p "/Users/meu/clip/Systems/ciao-devel/bndls/ciao_emacs/elisp/ciao-site-file.el")
-  (load-file "/Users/meu/clip/Systems/ciao-devel/bndls/ciao_emacs/elisp/ciao-site-file.el"))
+  (load-file (file-truename "/Users/meu/clip/Systems/ciao-devel/bndls/ciao_emacs/elisp/ciao-site-file.el")))
 ; @end(92595889)@ - End of automatically added lines.
 
 ;; Load optional machine-local settings after the shared configuration.
