@@ -127,6 +127,15 @@
 (setq split-height-threshold nil)  ; disable horizontal splitting
 (setq split-width-threshold 0)     ; always prefer vertical splits
 
+;; Follow commits and other Magit entries in place; let previews use another window.
+(with-eval-after-load 'magit-mode
+  (setq magit-display-buffer-function
+        (lambda (buffer)
+          (if (and (derived-mode-p 'magit-mode)
+                   (not magit-display-buffer-noselect))
+              (display-buffer buffer '(display-buffer-same-window))
+            (magit-display-buffer-traditional buffer)))))
+
 (global-display-line-numbers-mode)
 (setq-default display-line-numbers-type 'relative)
 
