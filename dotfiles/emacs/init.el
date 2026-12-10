@@ -662,6 +662,28 @@ that share \\input fragments) each compile itself."
 (setq mu4e-change-filenames-when-moving t)
 (setq mu4e-headers-date-format "%Y/%m/%d")
 
+(defconst my/mu4e-inbox-query
+  "(maildir:/UPM/Inbox OR maildir:/IMDEA/Inbox OR maildir:/UCM/Inbox) AND NOT flag:trashed")
+
+(defun my/mu4e-trashed-message-p (msg)
+  "Return non-nil if MSG is flagged as trashed or is in an account's Trash."
+  (or (memq 'trashed (mu4e-message-field msg :flags))
+      (let ((maildir (mu4e-message-field msg :maildir)))
+        (seq-some (lambda (ctx)
+                    (equal maildir (alist-get 'mu4e-trash-folder (mu4e-context-vars ctx))))
+                  mu4e-contexts))))
+
+(defun my/mu4e-filter-inbox-threads (query)
+  "Keep related replies in the unified Inbox, but hide deleted thread members."
+  (when (equal query my/mu4e-inbox-query)
+    ;; mu4e resets the headers buffer's local variables for each search.
+    (with-current-buffer (mu4e-get-headers-buffer)
+      (if mu4e-search-hide-predicate
+          (add-function :before-until (local 'mu4e-search-hide-predicate)
+                        #'my/mu4e-trashed-message-p)
+        (setq-local mu4e-search-hide-predicate #'my/mu4e-trashed-message-p)))))
+(add-hook 'mu4e-search-hook #'my/mu4e-filter-inbox-threads)
+
 (let ((active-mail (concat "NOT flag:trashed"
                            " AND NOT maildir:/UPM/Trash AND NOT maildir:/UPM/Archive"
                            " AND NOT maildir:/IMDEA/Trash AND NOT maildir:/IMDEA/Archive"
@@ -671,9 +693,7 @@ that share \\input fragments) each compile itself."
           (:name "Today's messages" :query ,(concat "date:today..now AND " active-mail) :key ?t)
           (:name "Last 7 days" :query ,(concat "date:7d..now AND " active-mail)
                  :hide-unread t :key ?w)
-          (:name "Inbox"
-                 :query "(maildir:/UPM/Inbox OR maildir:/IMDEA/Inbox OR maildir:/UCM/Inbox) AND NOT flag:trashed"
-                 :hide-unread t :key ?i))))
+          (:name "Inbox" :query ,my/mu4e-inbox-query :hide-unread t :key ?i))))
 
 ;; Contexts
 ;; Keep these sender addresses in the README's `mu init` command as well.
