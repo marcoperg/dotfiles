@@ -23,6 +23,13 @@
 *** [[https://www.hillelwayne.com/index.xml][Hillel Wayne]] :uncurated:
 *** [[https://xenaproject.wordpress.com/feed/][Xena Project (Kevin Buzzard)]] :uncurated:
 *** [[https://existentialtype.wordpress.com/feed/][Existential Type (Robert Harper)]] :uncurated:
+** Cryptography :cryptography:cs:blog:
+*** [[https://blog.cr.yp.to/feed.application=xml][cr.yp.to blog (Daniel J. Bernstein)]] :uncurated:
+*** [[https://blog.cryptographyengineering.com/feed/][A Few Thoughts on Cryptographic Engineering (Matthew Green)]] :uncurated:
+*** [[https://pereq.eu/blog/atom.xml][pereq]] :uncurated:
+*** [[https://words.filippo.io/rss/][Filippo Valsorda]] :uncurated:
+*** [[https://ellipticnews.wordpress.com/feed/][ellipticnews]] :uncurated:
+*** [[https://cryptographycaffe.sandboxaq.com/index.xml][The Cryptography Caffè]] :uncurated:
 ** Physics :physics:blog:
 *** [[https://www.preposterousuniverse.com/blog/feed/][Sean Carroll - Preposterous Universe]] :uncurated:
 *** [[https://profmattstrassler.com/feed/][Matt Strassler]] :uncurated:
@@ -30,7 +37,7 @@
 ** Philosophy :philosophy:blog:
 *** [[https://dailynous.com/feed/][Daily Nous]] :uncurated:
 *** [[https://aeon.co/feed.rss][Aeon]] :uncurated:hidden:
-*** [[https://plato.stanford.edu/rss/sep.xml][Stanford Encyclopedia - What's New]] :uncurated:
+*** [[https://plato.stanford.edu/rss/sep.xml][Stanford Encyclopedia - What's New]] :uncurated:hidden:
 *** [[https://schwitzsplinters.blogspot.com/feeds/posts/default][The Splintered Mind (Eric Schwitzgebel)]] :uncurated:
 *** [[https://leiterreports.typepad.com/blog/atom.xml][Leiter Reports]] :uncurated:
 *** [[https://philosophyofbrains.com/feed][Brains Blog]] :uncurated:
@@ -56,16 +63,7 @@
 ** Galego :gl:blog:
 
 ** Español :es:blog:
-*** [[https://culturacientifica.com/feed/][Cuaderno de Cultura Científica]] :science:math:uncurated:
-*** [[https://www.gaussianos.com/feed/][Gaussianos]] :math:uncurated:
-*** [[http://feeds.feedburner.com/naukas/francis][La Ciencia de la Mula Francis]] :physics:uncurated:
 *** [[https://www.jotdown.es/feed/][Jot Down]] :culture:literature:history:uncurated:hidden:
-
-** Italiano :it:blog:
-*** [[https://maddmaths.simai.eu/feed/][MaddMaths!]] :math:uncurated:
-*** [[https://www.terminologiaetc.it/feed/][Terminologia etc.]] :linguistics:uncurated:
-*** [[https://www.iltascabile.com/feed/][Il Tascabile]] :culture:uncurated:
-*** [[https://www.leparoleelecose.it/?feed=rss2][Le parole e le cose]] :literature:uncurated:
 
 ** Music :music:blog:
 *** Classical :classical:
