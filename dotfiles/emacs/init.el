@@ -649,26 +649,31 @@ that share \\input fragments) each compile itself."
                (list (concat "\\`" (regexp-quote maildir) ".*\\'") dir 'sha256)))
 
 ;; Getting mail
+;; GUI/daemon Emacs may not inherit the shell's SASL_PATH. Apple's XOAUTH2
+;; module asks mbsync for callback 18948; use the Homebrew plugin when present.
+(when (and (eq system-type 'darwin) (not (getenv "SASL_PATH")))
+  (when-let* ((mbsync (executable-find "mbsync"))
+              (plugins (expand-file-name "../opt/cyrus-sasl/lib/sasl2/"
+                                         (file-name-directory mbsync)))
+              ((file-readable-p (expand-file-name "libxoauth2.so" plugins))))
+    (setenv "SASL_PATH" plugins)))
 (setq mu4e-get-mail-command "mbsync -a")
 (setq mu4e-update-interval (* 10 60)) ;; Sync every 10 minutes
 (setq mu4e-change-filenames-when-moving t)
 (setq mu4e-headers-date-format "%Y/%m/%d")
 
-(setq mu4e-bookmarks
-      '((:name "Unread messages"
-               :query "flag:unread AND NOT flag:trashed AND NOT maildir:/UPM/Trash AND NOT maildir:/IMDEA/Trash AND NOT maildir:/UPM/Archive AND NOT maildir:/IMDEA/Archive"
-               :key ?u)
-        (:name "Today's messages"
-               :query "date:today..now AND NOT flag:trashed AND NOT maildir:/UPM/Trash AND NOT maildir:/IMDEA/Trash AND NOT maildir:/UPM/Archive AND NOT maildir:/IMDEA/Archive"
-               :key ?t)
-	(:name "Last 7 days"
-	       :query "date:7d..now AND NOT flag:trashed AND NOT maildir:/UPM/Trash AND NOT maildir:/IMDEA/Trash AND NOT maildir:/UPM/Archive AND NOT maildir:/IMDEA/Archive"
-	       :hide-unread t
-	       :key ?w)
-	(:name "Inbox"
-	       :query "(maildir:/UPM/Inbox OR maildir:/IMDEA/Inbox) AND NOT flag:trashed"
-	       :hide-unread t
-               :key ?i)))
+(let ((active-mail (concat "NOT flag:trashed"
+                           " AND NOT maildir:/UPM/Trash AND NOT maildir:/UPM/Archive"
+                           " AND NOT maildir:/IMDEA/Trash AND NOT maildir:/IMDEA/Archive"
+                           " AND NOT maildir:/UCM/Trash AND NOT maildir:/UCM/Archive")))
+  (setq mu4e-bookmarks
+        `((:name "Unread messages" :query ,(concat "flag:unread AND " active-mail) :key ?u)
+          (:name "Today's messages" :query ,(concat "date:today..now AND " active-mail) :key ?t)
+          (:name "Last 7 days" :query ,(concat "date:7d..now AND " active-mail)
+                 :hide-unread t :key ?w)
+          (:name "Inbox"
+                 :query "(maildir:/UPM/Inbox OR maildir:/IMDEA/Inbox OR maildir:/UCM/Inbox) AND NOT flag:trashed"
+                 :hide-unread t :key ?i))))
 
 ;; Contexts
 ;; Keep these sender addresses in the README's `mu init` command as well.
@@ -682,6 +687,7 @@ that share \\input fragments) each compile itself."
     :vars '((user-mail-address      . "marco.perez@alumnos.upm.es")
             (user-full-name         . "Marco Pérez González")
 	    (mu4e-sent-folder       . "/UPM/Sent")
+            (mu4e-sent-messages-behavior . sent)
             (mu4e-drafts-folder     . "/UPM/Drafts")
             (mu4e-trash-folder      . "/UPM/Trash")
 	    (mu4e-refile-folder     . "/UPM/Archive")
@@ -698,12 +704,36 @@ that share \\input fragments) each compile itself."
             (user-full-name         . "Marco Pérez González")
             ;; Folder names confirmed via IMAP on the new server.
             (mu4e-sent-folder       . "/IMDEA/Sent")
+            (mu4e-sent-messages-behavior . sent)
             (mu4e-drafts-folder     . "/IMDEA/Drafts")
             (mu4e-trash-folder      . "/IMDEA/Trash")
             (mu4e-refile-folder     . "/IMDEA/Archive")
             (smtpmail-smtp-server   . "mail.software.imdea.org")
             (smtpmail-smtp-service  . 587)
-            (smtpmail-stream-type   . starttls)))))
+            (smtpmail-stream-type   . starttls)))
+
+   (make-mu4e-context
+    :name "UCM"
+    :match-func (lambda (msg)
+                  (when msg (string-prefix-p "/UCM/" (mu4e-message-field msg :maildir))))
+    :vars '((user-mail-address . "marcop20@ucm.es")
+            (user-full-name . "Marco Pérez González")
+            (mu4e-sent-folder . "/UCM/Sent")
+            (mu4e-sent-messages-behavior . delete) ; Gmail SMTP saves it.
+            (mu4e-drafts-folder . "/UCM/Drafts")
+            (mu4e-trash-folder . "/UCM/Trash")
+            (mu4e-refile-folder . "/UCM/Archive")))))
+
+(defun my/mu4e-ucm-choice-key (args)
+  "Use [C] UCM in the context chooser; [U] already selects UPM."
+  (pcase-let ((`(,prompt ,options) args))
+    (list prompt
+          (mapcar (lambda (option)
+                    (if (and (equal (car option) "UCM") (mu4e-context-p (cdr option)))
+                        (cons "C UCM" (cdr option))
+                      option))
+                  options))))
+(advice-add 'mu4e-read-option :filter-args #'my/mu4e-ucm-choice-key)
 
 (setq mu4e-context-policy 'pick-first)
 (setq mu4e-compose-context-policy 'ask)
@@ -722,6 +752,7 @@ that share \\input fragments) each compile itself."
 ;;; With msmtp
 (setq message-send-mail-function 'message-send-mail-with-sendmail
       sendmail-program "msmtp"
+      message-sendmail-envelope-from 'header ; msmtp selects the account by From.
       sendmail-extra-arguments '("--read-envelope-from"))
 
 (add-hook 'mu4e-compose-mode-hook

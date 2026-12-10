@@ -11,14 +11,15 @@ is required.
 
 ## Mail
 
-The mail configuration needs a `.authinfo.gpg` file containing
+The password-based mail accounts use `~/.authinfo.gpg` entries of the form:
 
 ```
 machine imap.domain.tld login [USER] password [PASS] port 993
 machine smtp.domain.tld login [USER] password [PASS] port 587
 ```
 
-for each mail address.
+UPM, IMDEA and UCM share `~/.mbsyncrc`; `mbsync -a` syncs all three.
+For UCM authentication, use [the Gmail OAuth2 setup](mail/README.md).
 
 ## AI Tool Configuration
 
@@ -202,13 +203,14 @@ system packages unexpectedly.
 ### mu4e mail index
 
 mu4e reads its personal addresses from the mu index. On a new host, initialize
-`~/Mail` with both Emacs context addresses and the older IMDEA alias:
+`~/Mail` with the Emacs context addresses and the older IMDEA alias:
 
 ```sh
 mu init --maildir="$HOME/Mail" \
   --personal-address=marco.perez@alumnos.upm.es \
   --personal-address=marco.perez@software.imdea.org \
-  --personal-address=marco.perez@imdea.org &&
+  --personal-address=marco.perez@imdea.org \
+  --personal-address=marcop20@ucm.es &&
   mu index
 ```
 

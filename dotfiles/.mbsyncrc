@@ -50,7 +50,60 @@ Expunge None
 Remove None
 SyncState *
 
-# --- Account 3: UDC ---
+# --- Account 3: UCM (Google Workspace) ---
+IMAPAccount ucm
+Host imap.gmail.com
+Port 993
+TLSType IMAPS
+User marcop20@ucm.es
+AuthMechs XOAUTH2
+PassCmd "pizauth show -u ucm"
+
+IMAPStore ucm-remote
+Account ucm
+
+MaildirStore ucm-local
+Path ~/Mail/UCM/
+Inbox ~/Mail/UCM/Inbox
+SubFolders Verbatim
+
+# UCM uses the default Remove None and Expunge None. Keep the existing
+# per-mailbox sync state and map only the Gmail labels used by mu4e.
+Channel ucm-inbox
+Far :ucm-remote:INBOX
+Near :ucm-local:INBOX
+Create Near
+SyncState *
+
+Channel ucm-sent
+Far ":ucm-remote:[Gmail]/Enviados"
+Near :ucm-local:Sent
+Create Near
+SyncState *
+
+Channel ucm-drafts
+Far ":ucm-remote:[Gmail]/Borradores"
+Near :ucm-local:Drafts
+Create Near
+SyncState *
+
+Channel ucm-trash
+Far ":ucm-remote:[Gmail]/Papelera"
+Near :ucm-local:Trash
+Create Near
+SyncState *
+
+# Refiling uses a user label; create it when it first exists on either side.
+Channel ucm-archive
+Far :ucm-remote:
+Near :ucm-local:
+Patterns Archive
+Create Both
+SyncState *
+
+Group ucm ucm-inbox ucm-sent ucm-drafts ucm-trash ucm-archive
+
+# --- Account 4: UDC (disabled) ---
 # IMAPAccount udc
 # Host outlook.office365.com
 # CertificateFile /etc/ssl/certs/ca-certificates.crt
