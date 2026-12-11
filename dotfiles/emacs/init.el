@@ -457,6 +457,17 @@ that share \\input fragments) each compile itself."
 (global-set-key (kbd "C-c a d") #'my/org-agenda-dashboard)
 (global-set-key (kbd "C-c c") #'org-capture)
 
+(with-eval-after-load 'evil
+  (evil-set-initial-state 'org-agenda-mode 'motion)
+  (with-eval-after-load 'org-agenda
+    ;; Keep Agenda actions like t, g and q ahead of Evil's motion bindings.
+    (evil-make-overriding-map org-agenda-mode-map 'motion)
+    (evil-define-key 'motion org-agenda-mode-map
+      "j" #'org-agenda-next-line
+      "k" #'org-agenda-previous-line
+      (kbd "C-c j") #'org-agenda-goto-date
+      (kbd "C-c c") #'org-agenda-capture)))
+
 (setq visual-fill-column-width 100) ; Change to desired max width
 (setq visual-fill-column-center-text t)
 (with-eval-after-load 'visual-fill-column
