@@ -4,6 +4,7 @@
   "skills": [
     "~/clip/Systems/ciao-skills/skills",
     "~/knowledge/praxis/skills",
+    "~/dotfiles/dotfiles/opencode-v2/skills",
     "~/.local/share/isabelle-dev/isabelle-pide-mcp/.opencode/skills",
     "~/dotfiles/dotfiles/isabelle/skills"
   ],
@@ -13,6 +14,12 @@
   ],
   "mcp": {
     "servers": {
+      "rocq": {
+        "type": "local",
+        "command": ["{env:HOME}/dotfiles/dotfiles/opencode-v2/rocq/rocq-mcp"],
+        "protocol": "legacy",
+        "codemode": false
+      },
       "isabelle": {
         "type": "local",
         "command": ["{env:HOME}/dotfiles/dotfiles/bin/isabelle-dev", "mcp"],

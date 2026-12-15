@@ -1,0 +1,57 @@
+diff --git a/src/session_server/rocq_agent_session.ml b/src/session_server/rocq_agent_session.ml
+--- a/src/session_server/rocq_agent_session.ml
++++ b/src/session_server/rocq_agent_session.ml
+@@ -267,7 +267,10 @@ let try_auto_qed s =
+       write_candidate s;
+       true
+     end
+-    else if D.proof_open st && D.n_goals st = 0 then begin
++    (* UniMath often needs transparent proofs. Wait for the author to choose
++       Defined. or Qed. even when the last tactic solved all goals. *)
++    else if Sys.getenv_opt "ROCQ_AUTO_QED" <> Some "0"
++            && D.proof_open st && D.n_goals st = 0 then begin
+       let steps, stop =
+         D.exec_text ~timeout_s:(Lazy.force qed_timeout)
+           ~qed_timeout_s:(Lazy.force qed_timeout) st "Qed."
+@@ -663,7 +666,7 @@ let step_tool : M.tool =
+        each success is committed permanently. On the first failure execution \
+        stops: earlier sentences of this call STAY committed, the error is \
+        reported, and the goal state shown is the one after the last success. \
+-       End the proof with `Qed.`";
++       End explicitly with `Defined.` for transparency or `Qed.` for opacity.";
+     input_schema =
+       `Assoc
+         [ ("type", `String "object");
+@@ -908,7 +911,7 @@ let try_tool : M.tool =
+                       let n, concl = D.goal_digest last.D.post in
+                       let status =
+                         if complete then "OK, closes ALL goals"
+-                        else if n = 0 then "OK, no goals left — finish with `Qed.`"
++                        else if n = 0 then "OK, no goals left — finish with `Defined.` or `Qed.`"
+                         else Printf.sprintf "OK, %d goal(s) left; next: %s" n (truncate 120 concl)
+                       in
+                       tag ^ status
+@@ -1167,11 +1170,11 @@ let check_tool : M.tool =
+     name = "check";
+     description =
+       "Check a COMPLETE proof attempt in one call: pass the entire proof \
+-       script (from `Proof.` through `Qed.`; do NOT repeat the file/statement \
++       script (from `Proof.` through `Defined.` or `Qed.`; omit file and statement \
+        — the session already contains them). On success the proof is done. \
+        On failure, everything up to the first bad sentence stays committed \
+        and you see the error plus the live goal there, so you can repair \
+-       with step/try/auto_close or resubmit a fixed script after rollback.";
++       with step/try or resubmit a fixed script.";
+     input_schema =
+       `Assoc
+         [ ("type", `String "object");
+@@ -1677,6 +1680,9 @@ let open_tool =
+             let s = make_session prefix in
+             let cross_project_note =
+               match !Rocq_driver.loadpath_dirs with
++              (* Dune's first -R is Corelib under _opam, not the source root.
++                 The launcher starts a fresh process for each source file. *)
++              | _ when Sys.getenv_opt "ROCQ_INIT_ARGS" <> None -> ""
+               | d :: _ when not (Filename.dirname file = Filename.dirname d)
+                             && not (String.length file > String.length (Filename.dirname d)
+                                     && String.sub file 0 (String.length (Filename.dirname d))

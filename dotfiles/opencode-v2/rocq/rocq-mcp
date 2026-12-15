@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Run rocq-mcp-evolve with the same per-file Dune context as Proof General."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+HERE = Path(__file__).resolve()
+INSTALL_DIR = Path.home() / ".local/share/rocq-mcp"
+REVISION = "e21543c32252b3026c69c862c5e49ad11b345df8"
+
+# Upstream's diagnostic "build" can admit broken proofs and report success
+# for an open goal at EOF. Check the actual .vo target instead.
+DUNE_BUILD = {
+    "name": "dune_build",
+    "description": "Build a saved .v file and its dependencies with its local Dune switch. "
+                   "Reopen the proof after rebuilding imports.",
+    "inputSchema": {"type": "object", "properties": {"file": {"type": "string"}},
+                    "required": ["file"]},
+}
+
+
+def binary(root):
+    # The native server links this switch's Rocq runtime and loads its plugins.
+    key = hashlib.sha256(os.fsencode(root)).hexdigest()[:16]
+    return INSTALL_DIR / key / "rocq-mcp-evolve"
+
+
+def dune(root, *args):
+    bin_dir = root / "_opam/bin"
+    if not all(os.access(bin_dir / tool, os.X_OK) for tool in ("dune", "rocq")):
+        raise ValueError(f"Expected Dune and Rocq in {bin_dir}")
+    return ["opam", "exec", f"--switch={root}", "--", bin_dir / "dune", *args]
+
+
+def install(root):
+    build = dune(root, "build", "--root", ".", "--profile=release", "--display=quiet",
+                 "src/session_server/rocq_agent_session.exe")
+    target = binary(root)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        def run(*cmd):
+            subprocess.run(cmd, check=True, cwd=tmp)
+
+        run("git", "init", "-q")
+        run("git", "fetch", "--depth=1", "https://github.com/LLM4Rocq/rocq-mcp-evolve.git",
+            REVISION)
+        run("git", "checkout", "-q", "--detach", REVISION)
+        run("git", "apply", HERE.with_name("unimath.patch"))
+        # Installing memprof-limits in the switch would rebuild rocq-runtime.
+        # Dune can link these three private build dependencies from source.
+        for package in ("cppo.1.8.0", "yojson.3.0.0", "memprof-limits.0.3.0"):
+            run("opam", "source", "--no-switch", "--require-checksums",
+                "--dir=vendor/" + package.split(".")[0], package)
+        run(*build)
+        exe = Path(tmp) / "_build/default/src/session_server/rocq_agent_session.exe"
+        exe.replace(target)
+    print(f"Installed {target} for {root}")
+
+
+def project(file):
+    if not isinstance(file, str):
+        raise ValueError("Provide the path to a saved .v file")
+    src = Path(file).expanduser().resolve()
+    if src.suffix != ".v" or not src.is_file() or {"_opam", "_build"}.intersection(src.parts):
+        raise ValueError(f"Expected a saved .v source file, got {src}")
+    # A shared workspace takes precedence even if its UniMath checkout still
+    # has a switch from standalone development.
+    roots = [p for p in src.parents if (p / "_opam").is_dir()]
+    if not roots:
+        raise ValueError(f"No enclosing local opam switch for {src}")
+    root = next((p for p in roots if (p / "dune-workspace").is_file()), roots[0])
+    if not binary(root).is_file():
+        raise ValueError(f"Run {HERE} --install {root} first")
+    return root, src
+
+
+def run_dune(root, *args):
+    result = subprocess.run(dune(root, *args), cwd=root, stdin=subprocess.DEVNULL,
+                            capture_output=True, text=True)
+    if result.returncode:
+        raise ValueError(result.stderr or result.stdout or "Dune failed")
+    return result.stdout
+
+
+def start(workdir, root=None, src=None):
+    env = dict(os.environ, ROCQ_WORKDIR=workdir, ROCQ_PRELOAD="0", ROCQ_MC_TACTICS="0",
+               ROCQ_AUTO_QED="0", ROCQ_ENABLE_TOOLS="open,step,try,check,rollback,state,search")
+    if root is None:
+        # All builds have the same catalog. OpenCode startup doesn't need
+        # opam, Dune or a running proof session.
+        exe = next(INSTALL_DIR.glob("*/rocq-mcp-evolve"), None)
+        if not exe:
+            sys.exit(f"Run {HERE} --install /path/to/rocq/workspace first")
+        cmd = [exe]
+    else:
+        env["ROCQ_PROJECT_ROOT"] = str(root)
+        if (root / "dune-project").is_file() or (root / "dune-workspace").is_file():
+            # Ask Dune for the actual argv (including -topfile and each -Q/-R).
+            # Neither shell splitting nor the legacy _CoqProject is accurate here.
+            flags = run_dune(
+                root, "rocq", "top", "--root", ".", "--display=quiet",
+                f"--toplevel={HERE}", "./" + str(src.relative_to(root)))
+            if not flags.startswith("-topfile\n"):
+                raise ValueError("Dune did not provide Rocq toplevel flags")
+            env["ROCQ_INIT_ARGS"] = flags
+        cmd = ["opam", "exec", f"--switch={root}", "--", binary(root)]
+    return subprocess.Popen(cmd, cwd=root, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+
+def exchange(server, request):
+    server.stdin.write(json.dumps(request).encode() + b"\n")
+    server.stdin.flush()
+    if "id" in request:
+        line = server.stdout.readline()
+        if not line:
+            raise RuntimeError("Rocq exited. Reopen the source file to start a fresh prover.")
+        return json.loads(line)
+
+
+def tool_result(request, text, error=False):
+    return {"jsonrpc": "2.0", "id": request["id"], "result": {
+        "isError": error, "content": [{"type": "text", "text": text}]}}
+
+
+def serve(workdir):
+    """Relay the pinned server's synchronous, newline-delimited MCP protocol."""
+    initialize = None
+    server = start(workdir)
+    try:
+        for line in sys.stdin:
+            request = json.loads(line)
+            method = request.get("method")
+            if method == "initialize":
+                initialize = request
+            params = request.get("params") or {}
+            name = params.get("name") if method == "tools/call" else None
+            try:
+                args = params.get("arguments") or {}
+                if name == "dune_build":
+                    root, src = project(args.get("file"))
+                    target = src.relative_to(root).with_suffix(".vo")
+                    run_dune(root, "build", "--root", ".", "--display=quiet", "./" + str(target))
+                    response = tool_result(request, f"Dune built {target}")
+                elif name == "open":
+                    root, src = project(args.get("file"))
+                    args["file"] = str(src)
+                    # The runtime fixes its load path and caches .vo files at
+                    # initialization. Reopening must also see rebuilt imports.
+                    new = start(workdir, root, src)
+                    server.communicate()
+                    server = new
+                    if initialize:
+                        exchange(server, initialize)
+                        exchange(server, {"jsonrpc": "2.0", "method": "notifications/initialized"})
+                    response = exchange(server, request)
+                else:
+                    response = exchange(server, request)
+                    if method == "tools/list":
+                        response["result"]["tools"].append(DUNE_BUILD)
+            except (OSError, ValueError, RuntimeError) as error:
+                if "id" not in request:
+                    continue
+                response = tool_result(request, str(error), error=True)
+            if response is not None:
+                print(json.dumps(response, ensure_ascii=False), flush=True)
+    finally:
+        server.communicate()
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["-topfile"]:
+        # dune rocq top --toplevel invokes us with one argument per Rocq flag.
+        print(*sys.argv[1:], sep="\n")
+    elif len(sys.argv) == 3 and sys.argv[1] == "--install":
+        try:
+            install(Path(sys.argv[2]).expanduser().resolve())
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            sys.exit(str(error))
+    elif len(sys.argv) == 1:
+        with tempfile.TemporaryDirectory(prefix="rocq-mcp-") as workdir:
+            serve(workdir)
+    else:
+        sys.exit(f"Usage: {HERE} [--install WORKSPACE]")

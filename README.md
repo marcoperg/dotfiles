@@ -115,8 +115,8 @@ delete `~/.opencode` or `~/.config/opencode`. Keep `~/.local/bin` on PATH for
 the managed V2 launcher. The Mac's V1 binary, managed config links, and legacy
 LaunchAgent were removed on 2026-11-01; other hosts require separate checks.
 
-`dotfiles/opencode-v2/` owns the active skills, skill permissions,
-Ciao MCP connection, and CLI settings. Ciao tools are exposed directly with
+`dotfiles/opencode-v2/` owns the active skills, skill permissions, MCP
+connections, and CLI settings. Ciao, Isabelle and Rocq tools are exposed directly with
 `codemode: false`. `Alt+o` / leader-`o` cycle v2 transcript verbosity. The v1
 `shell-env.ts` plugin has been removed; v2 inherits the launcher's shell
 environment. Managed configuration changes reload automatically.
@@ -369,6 +369,36 @@ for a full check of the current file. Run the editor regression tests with
 If undo previously failed with `edit_at dummy`, load the updated `my-rocq.el`
 and restart the proof process. The helper prevents Proof General's EasyCrypt
 hook, if loaded, from recording invalid undo states in Rocq scripts.
+
+### OpenCode: interactive Rocq proofs
+
+The local `rocq` MCP uses [rocq-mcp-evolve](https://github.com/LLM4Rocq/rocq-mcp-evolve)
+and the [rocq-unimath skill](dotfiles/opencode-v2/skills/rocq-unimath/SKILL.md).
+With the project's local switch ready, run once per switch root:
+
+```sh
+cd ~/fun/sympl-padic-workspace  # or the standalone UniMath checkout
+~/dotfiles/dotfiles/opencode-v2/rocq/rocq-mcp --install "$PWD"
+opencode mcp list
+```
+
+The [launcher](dotfiles/opencode-v2/rocq/rocq-mcp) uses Python 3, Git and
+opam to build the pinned server against that switch's Rocq. It builds private
+dependencies in a temporary directory and keeps the executable under
+`~/.local/share/rocq-mcp/`. Rerun after changing Rocq, OCaml, the workspace
+path or the server pin. If an open client doesn't see `rocq`, use `/reload`.
+
+Ask OpenCode to open `isofhlevelsn` in `PartB.v` and show its goal, or to
+search for `nattohz` in the open SymplPadic proof. Each `rocq_open` starts
+a fresh prover with the file's `dune rocq top` arguments. Tactics, searches
+and rollback share that state until the next open. The
+[UniMath patch](dotfiles/opencode-v2/rocq/unimath.patch) leaves the choice of
+`Defined.` or `Qed.` explicit, so computational proofs can stay transparent.
+The MCP and Proof General share saved files. `rocq_dune_build` checks the
+saved `.vo` target, including files outside the default build.
+
+Run the integration check from `~/dotfiles` with
+`ROCQ_TEST_WORKSPACE=~/fun/sympl-padic-workspace python3 tests/test_rocq_mcp.py`.
 
 ## Knowledge System Integration
 
