@@ -92,6 +92,40 @@
     (delete-file (expand-file-name "coq-unimath.opam" root))
     (should-not (my/unimath--source-root file))))
 
+(ert-deftest my/rocq-sibling-theories-share-one-dune-root ()
+  (let* ((root (file-name-as-directory (make-temp-file "SymplPadic workspace " t)))
+         (files '("UniMath/UniMath/Foundations/PartB.v"
+                  "sympl-padic-rocq/sympl-padic-rocq/general.v"
+                  "sympl-padic-rocq/sympl-padic-rocq/nonsqueezing.v")))
+    (unwind-protect
+        (progn
+          (dolist (path (append '("dune-workspace" "dune-project" "dune"
+                                  "UniMath/dune-project" "UniMath/coq-unimath.opam"
+                                  "UniMath/UniMath/dune" "sympl-padic-rocq/_CoqProject")
+                                files))
+            (let ((absolute (expand-file-name path root)))
+              (make-directory (file-name-directory absolute) t)
+              (write-region "" nil absolute nil 'silent)))
+          (make-directory (expand-file-name "_opam/bin" root) t)
+          (dolist (path files)
+            (with-temp-buffer
+              (setq buffer-file-name (expand-file-name path root))
+              (my/rocq-setup-buffer)
+              (should (equal my/unimath--root root))
+              (should (eq (key-binding (kbd "C-c m")) #'my/unimath-build-file))
+              (should (equal coq-prog-name (expand-file-name "_opam/bin/rocq" root)))
+              (should-not coq-use-project-file)
+              (should (bound-and-true-p company-coq-live-on-the-edge))
+              (cl-letf (((symbol-function 'my/unimath--dune-command)
+                         (lambda (dir) (should (equal dir root)) '("dune"))))
+                (should (equal (my/unimath--start-toplevel #'list "coq" "rocq")
+                               (list "coq" "dune" nil "rocq" "top" "--root"
+                                     root path "--" "-emacs"))))))
+          (dolist (path '("_build/default/UniMath/UniMath/Foundations/PartB.v"
+                          "sympl-padic-rocq/Scratch.v" "other-project/test.v"))
+            (should-not (my/unimath--source-root (expand-file-name path root)))))
+      (delete-directory root t))))
+
 (ert-deftest my/rocq-unimath-expands-an-abbreviated-checkout-root ()
   (my/test-with-unimath (root file)
     (let ((process-environment (copy-sequence process-environment)))
@@ -169,8 +203,9 @@
                      (concat "/example/bin/opam exec --switch "
                              (shell-quote-argument (directory-file-name root))
                              " -- " (shell-quote-argument dune)
-                             " build " (shell-quote-argument "--display=short")
-                             " UniMath/Foundations/PartB.vo"))))))
+                              " build --root " (shell-quote-argument root)
+                              " " (shell-quote-argument "--display=short")
+                              " UniMath/Foundations/PartB.vo"))))))
 
 (ert-deftest my/rocq-incomplete-local-switch-does-not-fall-back-to-global-tools ()
   (my/test-with-unimath (root _file)

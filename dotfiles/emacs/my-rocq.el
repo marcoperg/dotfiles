@@ -1,4 +1,4 @@
-;;; my-rocq.el --- Proof General and UniMath's Dune build -*- lexical-binding: t; -*-
+;;; my-rocq.el --- Proof General for UniMath and the SymplPadic workspace -*- lexical-binding: t; -*-
 
 (require 'seq)
 
@@ -8,6 +8,7 @@
 (declare-function package-install "package" (pkg &optional dont-select))
 (declare-function package-refresh-contents "package" (&optional async))
 
+(defvar company-coq-live-on-the-edge)
 (defvar coq-compile-before-require)
 (defvar coq-load-path)
 (defvar coq-prog-args)
@@ -16,7 +17,7 @@
 (defvar proof-script-buffer)
 
 (defvar-local my/unimath--root nil
-  "Root of the Dune-based UniMath checkout for this source buffer.")
+  "Dune build root for this source buffer: the workspace or standalone UniMath.")
 
 (defun my/rocq-install-emacs-packages ()
   "Install Proof General and Company-Coq without saving selections in init.el."
@@ -46,16 +47,32 @@
     (advice-add 'easycrypt-set-state-infos :around
                 #'my/rocq--guard-easycrypt-backtracking)))
 
+(defun my/rocq--sympl-workspace-p (root)
+  "Whether the Dune workspace at ROOT contains UniMath and SymplPadic sources."
+  (and root
+       (file-regular-p (expand-file-name "UniMath/coq-unimath.opam" root))
+       (file-regular-p (expand-file-name "sympl-padic-rocq/sympl-padic-rocq/general.v" root))))
+
 (defun my/unimath--source-root (file)
-  "Return the absolute Dune-based UniMath checkout root for FILE, or nil."
-  (when (and file (not (file-remote-p file)) (string-suffix-p ".v" file))
-    (let ((root (locate-dominating-file file "dune-project")))
-      (when (and root
-                 (file-exists-p (expand-file-name "coq-unimath.opam" root))
-                 (file-exists-p (expand-file-name "UniMath/dune" root))
-                 (file-in-directory-p file (expand-file-name "UniMath/" root)))
-        ;; Dune receives this as a process argument, with no shell to expand ~.
-        (file-name-as-directory (expand-file-name root))))))
+  "Return the absolute Dune root for a managed Rocq source FILE, or nil.
+In the shared workspace, both theories use its root and opam switch.
+A standalone UniMath checkout continues to use its own Dune project."
+  (when (and file (not (file-remote-p file)) (string-suffix-p ".v" file)
+             ;; Build trees can contain copies of the project markers and sources.
+             (not (string-match-p "/\\(?:_build\\|_opam\\)/" (expand-file-name file))))
+    (let ((workspace (locate-dominating-file file "dune-workspace"))
+          (project (locate-dominating-file file "dune-project")))
+      (cond
+       ((my/rocq--sympl-workspace-p workspace)
+        (when (seq-some (lambda (dir)
+                          (file-in-directory-p file (expand-file-name dir workspace)))
+                        '("UniMath/UniMath/" "sympl-padic-rocq/sympl-padic-rocq/"))
+          (file-name-as-directory (expand-file-name workspace))))
+       ((and project
+             (file-regular-p (expand-file-name "coq-unimath.opam" project))
+             (file-regular-p (expand-file-name "UniMath/dune" project))
+             (file-in-directory-p file (expand-file-name "UniMath/" project)))
+        (file-name-as-directory (expand-file-name project)))))))
 
 (defun my/unimath--switch-bin (root)
   "Return ROOT's local opam bin directory, if the switch exists."
@@ -63,7 +80,7 @@
     (expand-file-name "_opam/bin/" root)))
 
 (defun my/unimath--configure-proof-general ()
-  "Keep Proof General's UniMath options separate from the legacy build."
+  "Use the managed build root's Rocq and let Dune supply the proof options."
   ;; The upstream _CoqProject targets in-tree objects and uses -type-in-type.
   ;; Dune supplies the flags and load path; PG should not build Requires itself.
   (let ((bin (my/unimath--switch-bin my/unimath--root)))
@@ -79,26 +96,26 @@
       (let ((dune (expand-file-name "dune" bin))
             (opam (executable-find "opam")))
         (unless opam
-          (user-error "UniMath has a local switch, but Emacs cannot find opam"))
+          (user-error "The Rocq build has a local switch, but Emacs cannot find opam"))
         (unless (and (file-executable-p dune)
                      (file-executable-p (expand-file-name "rocq" bin)))
-          (user-error "Install Dune and Rocq in UniMath's local opam switch"))
+          (user-error "Install Dune and Rocq in the build root's opam switch"))
         (list opam "exec" "--switch" (directory-file-name root) "--" dune))
     (unless (executable-find "rocq")
-      (user-error "Emacs cannot find Rocq; set up UniMath's local opam switch"))
+      (user-error "Emacs cannot find Rocq; set up the build root's opam switch"))
     (list (or (executable-find "dune")
-              (user-error "Emacs cannot find Dune; set up UniMath's local opam switch")))))
+              (user-error "Emacs cannot find Dune; set up the build root's opam switch")))))
 
 (defun my/unimath--start-toplevel (start name program &optional startfile &rest args)
-  "Start the UniMath proof process through Dune; otherwise delegate to START."
+  "Start the managed proof process through Dune; otherwise delegate to START."
   (if (and my/unimath--root (equal name "coq"))
       (progn
         (unless (file-exists-p buffer-file-name)
-          (user-error "Save this file before starting the UniMath proof process"))
+          (user-error "Save this file before starting the Dune proof process"))
         (let* ((default-directory my/unimath--root)
                (file (file-relative-name buffer-file-name default-directory))
                (command (my/unimath--dune-command default-directory)))
-          (message "UniMath: dune rocq top %s" file)
+          (message "Rocq: dune rocq top %s" file)
           (apply start name (car command) startfile
                  (append (cdr command)
                          (list "rocq" "top" "--root" default-directory
@@ -112,16 +129,16 @@
     (advice-add 'scomint-make :around #'my/unimath--start-toplevel)))
 
 (defun my/unimath-build-file ()
-  "Save and build the current UniMath file and its dependencies with Dune."
+  "Save and build the current managed Rocq file and its dependencies with Dune."
   (interactive)
   (unless my/unimath--root
-    (user-error "This is not a source buffer in a Dune-based UniMath checkout"))
+    (user-error "This is not a managed UniMath or SymplPadic source buffer"))
   (let* ((default-directory my/unimath--root)
          (target (concat (file-name-sans-extension
                           (file-relative-name buffer-file-name default-directory))
                          ".vo"))
          (command (append (my/unimath--dune-command default-directory)
-                          (list "build" "--display=short" target))))
+                          (list "build" "--root" default-directory "--display=short" target))))
     (save-buffer)
     (compile (mapconcat #'shell-quote-argument command " "))))
 
@@ -129,10 +146,12 @@
   "C-c m" #'my/unimath-build-file)
 
 (defun my/rocq-setup-buffer ()
-  "Enable Rocq editing conveniences and detect UniMath source buffers."
+  "Enable Rocq editing conveniences and detect managed Dune source buffers."
   (setq-local default-input-method "TeX")
   (when-let* ((root (my/unimath--source-root buffer-file-name)))
     (setq-local my/unimath--root root
+                ;; Imported lemma names are an opt-in Company-Coq backend.
+                company-coq-live-on-the-edge t
                 fill-column 100)
     (use-local-map (make-composed-keymap my/unimath--keys (current-local-map)))
     (my/unimath--configure-proof-general)

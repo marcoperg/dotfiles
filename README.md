@@ -341,14 +341,22 @@ runs `dune rocq top` for the active proof, and uses the same switch for builds,
 including with daemon-started Emacs. There's no global `opam env`, `COQPATH`,
 or `coq-prog-name` override. Dune supplies the flags and compiled load path;
 the legacy `_CoqProject` is ignored because it targets the source tree and
-contains `-type-in-type`. Other Rocq projects keep normal Proof General behavior.
+contains `-type-in-type`.
+
+For joint development, open files under `~/fun/sympl-padic-workspace/`.
+The sibling `UniMath/` and `sympl-padic-rocq/` projects share the workspace's
+`_opam` switch and `_build` tree. Both use `dune rocq top`; `./build` at the
+workspace root checks the completed SymplPadic development. Company-Coq can
+complete imported names after stepping through their `Require Import`.
+Other Rocq projects keep normal Proof General behavior.
 
 | Action | Emacs key |
 |---|---|
 | Step forward / retract | `C-c C-n` / `C-c C-u` |
 | Process to point | `C-c C-RET` (or `C-c RET` in a terminal) |
 | Exit the current proof process | `C-c C-x` |
-| Save and build this UniMath file with Dune | `C-c m` (`M-x my/unimath-build-file`) |
+| Save and build this UniMath or SymplPadic file with Dune | `C-c m` (`M-x my/unimath-build-file`) |
+| Complete a Rocq name at point | `C-RET` (`M-x company-manual-begin`) |
 | Jump to a definition with Company-Coq | `M-.` |
 | Toggle Unicode input (`TeX`, e.g. `\lambda`) | `C-\` |
 
