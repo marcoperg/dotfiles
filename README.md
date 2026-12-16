@@ -348,7 +348,11 @@ The sibling `UniMath/` and `sympl-padic-rocq/` projects share the workspace's
 `_opam` switch and `_build` tree. Both use `dune rocq top`; `./build` at the
 workspace root checks the completed SymplPadic development. Company-Coq can
 complete imported names after stepping through their `Require Import`.
-Other Rocq projects keep normal Proof General behavior.
+Other Rocq projects keep Proof General's normal build settings.
+
+Proof General's smart layout gives the Rocq script two thirds of the width,
+with goals above responses on the right. `C-c C-l` refreshes the layout.
+For wider goals, set `(setq my/rocq-script-width-fraction 0.6)` and refresh.
 
 | Action | Emacs key |
 |---|---|

@@ -19,6 +19,26 @@
 (defvar-local my/unimath--root nil
   "Dune build root for this source buffer: the workspace or standalone UniMath.")
 
+(defvar my/rocq-script-width-fraction (/ 2.0 3)
+  "Fraction of the two-column Rocq layout reserved for the script.")
+
+(defun my/rocq--layout-windows (layout script goals response &optional policy)
+  "Stack GOALS above RESPONSE beside a wider Rocq SCRIPT."
+  ;; PG's smart policy always picks three columns with our zero split-width
+  ;; threshold.  Startup runs in the shell buffer, so check the script itself.
+  (if (and (memq policy '(smart hybrid))
+           (with-current-buffer (or script (window-buffer)) (derived-mode-p 'coq-mode)))
+      (prog1 (funcall layout script goals response 'hybrid)
+        ;; PG leaves the script selected after splitting the columns equally.
+        (let ((width (round (* my/rocq-script-width-fraction
+                               (window-total-width (window-main-window))))))
+          (adjust-window-trailing-edge nil (- width (window-total-width)) t)))
+    (funcall layout script goals response policy)))
+
+(with-eval-after-load 'pg-response
+  (unless (advice-member-p #'my/rocq--layout-windows 'proof-select-three-b)
+    (advice-add 'proof-select-three-b :around #'my/rocq--layout-windows)))
+
 (defun my/rocq-install-emacs-packages ()
   "Install Proof General and Company-Coq without saving selections in init.el."
   (interactive)
